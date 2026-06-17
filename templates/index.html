@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>随机数生成器 - 多功能版</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        body { background: #f8f9fa; padding: 20px; }
+        .container { max-width: 1400px; }
+        .card { border-radius: 16px; box-shadow: 0 8px 20px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        .table-responsive { margin-top: 10px; }
+        .stat-item { background: #e9ecef; border-radius: 20px; padding: 5px 15px; margin: 3px; display: inline-block; }
+        .btn-icon { margin-left: 8px; cursor: pointer; }
+        .gap-10 { gap: 10px; }
+        .flex-wrap { flex-wrap: wrap; }
+        /* 两个表格间距 */
+        .table-separator { height: 30px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <h1 class="text-center mb-4"><i class="fas fa-dice"></i> 随机数生成 & 统计分析</h1>
+
+    <!-- 模式切换 -->
+    <div class="card p-3">
+        <div class="btn-group w-100" role="group">
+            <input type="radio" class="btn-check" name="mode" id="modeForward" value="forward" checked>
+            <label class="btn btn-outline-primary" for="modeForward">过程一：目标 → 随机数</label>
+            <input type="radio" class="btn-check" name="mode" id="modeBackward" value="backward">
+            <label class="btn btn-outline-primary" for="modeBackward">过程二：随机数 → 目标</label>
+        </div>
+    </div>
+
+    <!-- 参数面板 -->
+    <div class="card p-4">
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">规格下限 (LSL)</label>
+                <input type="number" step="any" class="form-control" id="lsl" value="0">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">规格上限 (USL)</label>
+                <input type="number" step="any" class="form-control" id="usl" value="10">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">组数</label>
+                <input type="number" class="form-control" id="numGroups" value="3" min="1">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">每组个数</label>
+                <input type="number" class="form-control" id="numsPerGroup" value="5" min="1">
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">小数位数</label>
+                <select class="form-select" id="decimal">
+                    <option value="0">0</option>
+                    <option value="1">1</option>
+                    <option value="2" selected>2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                </select>
+            </div>
+        </div>
+        <!-- 正向参数（默认显示） -->
+        <div id="forwardParams" class="row g-3 mt-2">
+            <div class="col-md-3">
+                <label class="form-label">目标 Pp</label>
+                <input type="number" step="0.01" class="form-control" id="targetPp" value="1.0">
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">目标 Ppk</label>
+                <input type="number" step="0.01" class="form-control" id="targetPpk" value="1.0">
+            </div>
+        </div>
+        <!-- 反向参数（初始隐藏） -->
+        <div id="backwardParams" class="row g-3 mt-2" style="display:none;">
+            <div class="col-12">
+                <label class="form-label">手动输入每组数据（每行一组，数值用逗号/空格分隔）</label>
+                <textarea class="form-control" id="manualData" rows="3" placeholder="例如：1.2, 3.4, 5.6\n2.1, 4.3, 6.5"></textarea>
+            </div>
+            <div class="col-12">
+                <label class="form-label">或上传 Excel 文件（每列为一组数据）</label>
+                <input type="file" class="form-control" id="fileInput" accept=".xlsx,.xls">
+                <button class="btn btn-secondary mt-2" id="uploadBtn"><i class="fas fa-upload"></i> 上传并解析</button>
+            </div>
+        </div>
+        <div class="mt-3">
+            <button class="btn btn-primary btn-lg" id="generateBtn"><i class="fas fa-play"></i> 运行</button>
+            <button class="btn btn-success btn-lg" id="exportBtn" disabled><i class="fas fa-file-excel"></i> 导出 Excel</button>
+        </div>
+    </div>
+
+    <!-- 统计指标管理 -->
+    <div class="card p-3">
+        <h5><i class="fas fa-sliders-h"></i> 统计指标管理</h5>
+        <div class="row">
+            <div class="col-md-6">
+                <p>可用指标（点击添加）</p>
+                <div id="availableStats" class="d-flex flex-wrap gap-2"></div>
+            </div>
+            <div class="col-md-6">
+                <p>已选指标（点击删除）</p>
+                <div id="selectedStats" class="d-flex flex-wrap gap-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结果展示 -->
+    <div id="resultArea" style="display:none;">
+        <div class="card p-3">
+            <ul class="nav nav-tabs" id="groupTabs" role="tablist"></ul>
+            <div class="tab-content" id="groupTabContent"></div>
+        </div>
+    </div>
+
+    <!-- 状态提示 -->
+    <div id="statusMsg" class="alert alert-info mt-3" role="alert">等待操作...</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    // ---------- 预定义所有统计指标 ----------
+    const ALL_STATS = [
+        { key: 'Avg', label: '均值' },
+        { key: 's', label: '样本标准差' },
+        { key: 'Var', label: '方差' },
+        { key: 'Max', label: '最大值' },
+        { key: 'Min', label: '最小值' },
+        { key: 'Pp', label: 'Pp' },
+        { key: 'Ppk', label: 'Ppk' },
+        { key: 'Cpk', label: 'Cpk' },
+        { key: 'k', label: '偏移系数 k' }
+    ];
+    let selectedKeys = ALL_STATS.map(s => s.key);  // 默认全选
+
+    // 渲染指标管理
+    function renderStats() {
+        const availDiv = document.getElementById('availableStats');
+        const selDiv = document.getElementById('selectedStats');
+        availDiv.innerHTML = '';
+        selDiv.innerHTML = '';
+        ALL_STATS.forEach(s => {
+            const isSelected = selectedKeys.includes(s.key);
+            const span = document.createElement('span');
+            span.className = 'stat-item';
+            span.textContent = s.label;
+            const icon = document.createElement('i');
+            icon.className = isSelected ? 'fas fa-minus-circle text-danger btn-icon' : 'fas fa-plus-circle text-success btn-icon';
+            icon.style.marginLeft = '8px';
+            icon.style.cursor = 'pointer';
+            icon.onclick = () => {
+                if (isSelected) {
+                    // 删除：确认弹窗
+                    if (confirm(`确定要从已选指标中删除“${s.label}”吗？`)) {
+                        selectedKeys = selectedKeys.filter(k => k !== s.key);
+                        renderStats();
+                    }
+                } else {
+                    if (confirm(`确定要添加“${s.label}”到已选指标吗？`)) {
+                        selectedKeys.push(s.key);
+                        renderStats();
+                    }
+                }
+            };
+            span.appendChild(icon);
+            if (isSelected) {
+                selDiv.appendChild(span);
+            } else {
+                availDiv.appendChild(span);
+            }
+        });
+    }
+    renderStats();
+
+    // ---------- 模式切换 ----------
+    document.querySelectorAll('input[name="mode"]').forEach(radio => {
+        radio.addEventListener('change', function() {
+            if (this.value === 'forward') {
+                document.getElementById('forwardParams').style.display = 'flex';
+                document.getElementById('backwardParams').style.display = 'none';
+            } else {
+                document.getElementById('forwardParams').style.display = 'none';
+                document.getElementById('backwardParams').style.display = 'flex';
+            }
+        });
+    });
+
+    // ---------- 上传解析 ----------
+    document.getElementById('uploadBtn').addEventListener('click', function() {
+        const fileInput = document.getElementById('fileInput');
+        if (fileInput.files.length === 0) {
+            alert('请先选择文件');
+            return;
+        }
+        const formData = new FormData();
+        formData.append('file', fileInput.files[0]);
+        fetch('/upload', { method: 'POST', body: formData })
+            .then(res => res.json())
+            .then(data => {
+                if (data.error) {
+                    alert('上传失败：' + data.error);
+                } else {
+                    // 将解析的数据填入文本域
+                    const lines = data.raw_data.map(grp => grp.join(', '));
+                    document.getElementById('manualData').value = lines.join('\n');
+                    // 自动设置每组个数
+                    document.getElementById('numsPerGroup').value = data.nums_per_group;
+                    document.getElementById('statusMsg').innerHTML = `<i class="fas fa-check-circle text-success"></i> 成功解析 ${data.raw_data.length} 组数据，每组 ${data.nums_per_group} 个`;
+                }
+            })
+            .catch(err => alert('请求错误：' + err));
+    });
+
+    // ---------- 生成按钮 ----------
+    document.getElementById('generateBtn').addEventListener('click', function() {
+        const mode = document.querySelector('input[name="mode"]:checked').value;
+        const lsl = parseFloat(document.getElementById('lsl').value);
+        const usl = parseFloat(document.getElementById('usl').value);
+        const numGroups = parseInt(document.getElementById('numGroups').value);
+        const numsPerGroup = parseInt(document.getElementById('numsPerGroup').value);
+        const decimal = parseInt(document.getElementById('decimal').value);
+        if (isNaN(lsl) || isNaN(usl) || isNaN(numGroups) || isNaN(numsPerGroup)) {
+            alert('请填写正确的数值');
+            return;
+        }
+
+        const payload = {
+            mode: mode,
+            lsl, usl, num_groups: numGroups, nums_per_group: numsPerGroup,
+            decimal: decimal,
+            stats: selectedKeys
+        };
+
+        if (mode === 'forward') {
+            const tp = parseFloat(document.getElementById('targetPp').value);
+            const tpk = parseFloat(document.getElementById('targetPpk').value);
+            if (isNaN(tp) || isNaN(tpk)) { alert('请输入目标 Pp 和 Ppk'); return; }
+            payload.target_pp = tp;
+            payload.target_ppk = tpk;
+        } else {
+            // 从文本域解析数据
+            const text = document.getElementById('manualData').value.trim();
+            if (!text) { alert('请手动输入数据或先上传 Excel'); return; }
+            const lines = text.split('\n').filter(l => l.trim() !== '');
+            const raw_data = lines.map(line => line.split(/[,，\s]+/).filter(s => s !== '').map(Number));
+            // 检查是否每行个数一致
+            const firstLen = raw_data[0]?.length || 0;
+            if (firstLen === 0) { alert('数据为空'); return; }
+            if (raw_data.some(grp => grp.length !== firstLen)) {
+                alert('每组数据个数不一致');
+                return;
+            }
+            if (raw_data.length !== numGroups) {
+                alert(`组数设置为 ${numGroups}，但输入了 ${raw_data.length} 组数据`);
+                return;
+            }
+            payload.raw_data = raw_data;
+        }
+
+        // 发送请求
+        document.getElementById('statusMsg').innerHTML = '<i class="fas fa-spinner fa-spin"></i> 正在生成...';
+        fetch('/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.error) {
+                document.getElementById('statusMsg').innerHTML = `<i class="fas fa-exclamation-circle text-danger"></i> ${data.error}`;
+                return;
+            }
+            document.getElementById('statusMsg').innerHTML = `<i class="fas fa-check-circle text-success"></i> 生成成功！`;
+            displayResults(data.results);
+            document.getElementById('exportBtn').disabled = false;
+            // 存储结果用于导出
+            window._lastResults = data.results;
+            window._lastDecimal = decimal;
+        })
+        .catch(err => {
+            document.getElementById('statusMsg').innerHTML = `<i class="fas fa-exclamation-circle text-danger"></i> 请求异常：${err}`;
+        });
+    });
+
+    // ---------- 显示结果（动态创建组 Tab 和两个表格） ----------
+    function displayResults(results) {
+        const area = document.getElementById('resultArea');
+        area.style.display = 'block';
+        const tabs = document.getElementById('groupTabs');
+        const content = document.getElementById('groupTabContent');
+        tabs.innerHTML = '';
+        content.innerHTML = '';
+
+        results.forEach((res, idx) => {
+            // Tab 标题
+            const li = document.createElement('li');
+            li.className = 'nav-item';
+            const a = document.createElement('a');
+            a.className = `nav-link ${idx === 0 ? 'active' : ''}`;
+            a.setAttribute('data-bs-toggle', 'tab');
+            a.href = `#group${idx}`;
+            a.textContent = `第 ${idx+1} 组`;
+            li.appendChild(a);
+            tabs.appendChild(li);
+
+            // Tab 面板
+            const pane = document.createElement('div');
+            pane.className = `tab-pane fade ${idx === 0 ? 'show active' : ''}`;
+            pane.id = `group${idx}`;
+            // 数据表格
+            let html = `<h6>随机数值</h6><div class="table-responsive"><table class="table table-sm table-bordered table-hover"><thead><tr><th>#</th><th>数值</th></tr></thead><tbody>`;
+            res.data.forEach((v, i) => {
+                html += `<tr><td>${i+1}</td><td>${v}</td></tr>`;
+            });
+            html += `</tbody></table></div>`;
+            // 统计指标表格
+            html += `<div class="table-separator"></div><h6>统计指标</h6><div class="table-responsive"><table class="table table-sm table-bordered table-hover"><thead><tr>`;
+            const statKeys = Object.keys(res.stats);
+            statKeys.forEach(k => html += `<th>${k}</th>`);
+            html += `</tr></thead><tbody><tr>`;
+            statKeys.forEach(k => html += `<td>${res.stats[k]}</td>`);
+            html += `</tr></tbody></table></div>`;
+            pane.innerHTML = html;
+            content.appendChild(pane);
+        });
+    }
+
+    // ---------- 导出 Excel ----------
+    document.getElementById('exportBtn').addEventListener('click', function() {
+        if (!window._lastResults) {
+            alert('没有可导出的数据');
+            return;
+        }
+        fetch('/export', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ results: window._lastResults, decimal: window._lastDecimal || 2 })
+        })
+        .then(res => res.blob())
+        .then(blob => {
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = '随机数结果.xlsx';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        })
+        .catch(err => alert('导出失败：' + err));
+    });
+</script>
+</body>
+</html>
